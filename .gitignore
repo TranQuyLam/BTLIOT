@@ -1,0 +1,13 @@
+# bí mật / cấu hình cá nhân - KHÔNG commit
+gateway/config.yaml
+firmware/include/config.h
+.env
+# sinh ra khi chạy
+gateway/data/
+*.db
+ai/model.joblib
+__pycache__/
+.venv/
+venv/
+.pio/
+.vscode/
