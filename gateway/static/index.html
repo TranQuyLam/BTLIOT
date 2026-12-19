@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Gateway — Giám sát kho lạnh</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#38bdf8}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:#0b1220}
+  header h1{font-size:18px;margin:0 12px 0 0}
+  .pill{padding:2px 10px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mut)}
+  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.warn{color:var(--warn);border-color:var(--warn)}
+  .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.acc{color:var(--acc);border-color:var(--acc)}
+  main{padding:16px 20px;display:grid;gap:16px}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .big{font-size:38px;font-weight:700;line-height:1} .unit{font-size:16px;color:var(--mut)}
+  .row{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin:6px 0}
+  .mut{color:var(--mut);font-size:12px}
+  .node.alarm-warning{border-color:var(--warn)} .node.alarm-critical,.node.anom{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+  .node.offline{opacity:.55}
+  button{background:#0b1220;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+  button:hover{border-color:var(--acc)} button.on{background:var(--acc);color:#04202e;border-color:var(--acc)}
+  button.danger:hover{border-color:var(--bad)}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  canvas{width:100%;height:260px;background:#0b1220;border-radius:8px;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:600} tr.sev-critical td:nth-child(4){color:var(--bad)} tr.sev-warning td:nth-child(4){color:var(--warn)}
+  select,input{background:#0b1220;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+  input[type=number]{width:90px} label{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0}
+  .two{display:grid;gap:16px;grid-template-columns:2fr 1fr} @media(max-width:900px){.two{grid-template-columns:1fr}}
+  .scroll{max-height:320px;overflow:auto}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px} .kv span:nth-child(odd){color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛰️ IoT Gateway — Giám sát kho lạnh</h1>
+  <span id="gwname" class="pill">…</span>
+  <span id="pCloud" class="pill">CoreIOT: …</span>
+  <span id="pAI" class="pill">AI: …</span>
+  <span id="pNodes" class="pill">Node: …</span>
+  <span class="pill" id="pClock"></span>
+</header>
+<main>
+  <div class="grid" id="nodes"></div>
+
+  <div class="two">
+    <section class="card">
+      <h2>Biểu đồ <select id="selNode"></select>
+        <select id="selMin"><option value="5">5 phút</option><option value="10" selected>10 phút</option><option value="60">60 phút</option></select>
+        <span class="mut">đường đỏ nét đứt = ngưỡng cảnh báo · chấm đỏ = AI phát hiện bất thường</span></h2>
+      <canvas id="chart" width="900" height="260"></canvas>
+    </section>
+    <section class="card">
+      <h2>Đồng bộ với CoreIOT (T15)</h2>
+      <div class="kv" id="sync"></div>
+      <h2 style="margin-top:14px">Chính sách / cấu hình</h2>
+      <div>
+        <label>Ngưỡng cảnh báo °C <input type="number" id="c_temp_high" step="0.5"></label>
+        <label>Nghiêm trọng °C <input type="number" id="c_temp_crit" step="0.5"></label>
+        <label>Độ ẩm tối đa % <input type="number" id="c_hum_high" step="1"></label>
+        <label>Chu kỳ gửi cloud (s) <input type="number" id="c_publish_interval_s" step="1"></label>
+        <label><input type="checkbox" id="c_ai_enabled"> Bật AI</label>
+      </div>
+      <div class="btns"><button id="btnSave">Lưu cấu hình</button><button id="btnDemo" title="Dùng khi demo mà không có hộp lạnh: đặt ngưỡng theo nhiệt độ đang đo của node đang chọn">🧪 Chế độ demo (nhiệt độ phòng)</button><button id="btnCold" title="Trả về ngưỡng kho mát thực phẩm: 5 / 8 °C, máy lạnh bật > 4 °C">❄️ Ngưỡng kho mát</button><span class="mut" id="saveMsg"></span></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Nhật ký sự kiện (phát hiện &amp; ghi nhận)
+      <select id="selKind"><option value="">tất cả</option><option value="ai_anomaly">AI bất thường</option>
+        <option value="threshold">vượt ngưỡng</option><option value="command">lệnh</option>
+        <option value="offline">offline</option><option value="config">cấu hình</option></select>
+      <a href="/api/export.csv" style="color:var(--acc);font-size:12px">⬇ xuất CSV telemetry</a></h2>
+    <div class="scroll"><table><thead><tr><th>Thời gian</th><th>Node</th><th>Loại</th><th>Nội dung</th></tr></thead><tbody id="events"></tbody></table></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmtT=ms=>new Date(ms).toLocaleTimeString('vi-VN');
+let state=null, selected=null;
+
+async function api(path,opt){const r=await fetch(path,opt);if(!r.ok)throw new Error(await r.text());return r.json();}
+async function cmd(node,method,params){
+  await api('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node,method,params})});
+}
+function pill(el,text,cls){el.textContent=text;el.className='pill '+(cls||'');}
+
+function renderNodes(){
+  const box=$('nodes'); box.innerHTML='';
+  for(const n of state.nodes){
+    const l=n.last||{}, ai=n.ai||{};
+    const d=document.createElement('div');
+    d.className='card node'+(n.online?'':' offline')+(n.alarm!=='normal'?' alarm-'+n.alarm:'')+(ai.anomaly?' anom':'');
+    const badge = !n.online?'<span class="pill">offline</span>'
+      : ai.anomaly?'<span class="pill bad">AI: BẤT THƯỜNG</span>'
+      : n.alarm==='critical'?'<span class="pill bad">NGHIÊM TRỌNG</span>'
+      : n.alarm==='warning'?'<span class="pill warn">CẢNH BÁO</span>':'<span class="pill ok">bình thường</span>';
+    d.innerHTML=`<h2>${n.id} ${badge}
+      <span class="pill acc">${n.cloud_forward?'qua Gateway → CoreIOT':'trực tiếp CoreIOT'}</span></h2>
+      <div class="mut">${n.description||''} · fw ${n.fw||'?'} · ${n.sensor||'?'} ${n.age_s!=null?`· cập nhật ${n.age_s}s trước`:''}</div>
+      <div class="row"><span class="big">${l.temperature!=null?l.temperature.toFixed(1):'--'}<span class="unit"> °C</span></span>
+        <span class="big" style="font-size:26px">${l.humidity!=null?l.humidity.toFixed(0):'--'}<span class="unit"> %RH</span></span></div>
+      <div class="mut">Máy lạnh: <b>${l.fan?'BẬT':'tắt'}</b> (${l.auto?'tự động':'thủ công'}) · ngưỡng ${l.threshold??'?'}°C · RSSI ${l.rssi??'?'} dBm<br>
+        AI: ${ai.method||'-'} · điểm ${ai.score??'-'} · dT ${ai.dtemp??'-'} °C/phút · lệnh chờ: ${n.pending}</div>
+      <div class="btns">
+        <button data-m="setFan" data-p="true">Máy lạnh BẬT</button>
+        <button data-m="setFan" data-p="false">Máy lạnh TẮT</button>
+        <button data-m="setAuto" data-p="true">Tự động</button>
+        <button class="danger" data-m="simHeat" data-p="40">🔥 Giả lập mất lạnh</button>
+        <button class="danger" data-m="simSpike" data-p="null">🚪 Giả lập mở cửa</button>
+      </div>`;
+    d.querySelectorAll('button').forEach(b=>b.onclick=()=>cmd(n.id,b.dataset.m,JSON.parse(b.dataset.p)));
+    box.appendChild(d);
+  }
+  const sel=$('selNode'); const ids=state.nodes.map(n=>n.id);
+  if(sel.options.length!==ids.length){sel.innerHTML=ids.map(i=>`<option>${i}</option>`).join('');}
+  if(!selected||!ids.includes(selected)){selected=ids[0];}
+  sel.value=selected;
+}
+
+function renderHeader(){
+  const g=state.gateway,c=state.cloud;
+  $('gwname').textContent=`${g.gateway} v${g.version} · up ${g.uptime_s}s`;
+  if(!c.enabled)pill($('pCloud'),'CoreIOT: tắt (local-only)','warn');
+  else if(c.connected)pill($('pCloud'),`CoreIOT: đã kết nối · gửi ${c.sent}`,'ok');
+  else pill($('pCloud'),`CoreIOT: mất kết nối · đệm ${c.buffered}`,'bad');
+  pill($('pAI'),`AI: ${state.ai_method}${state.policy.ai_enabled?'':' (tắt)'}`,state.policy.ai_enabled?'acc':'');
+  pill($('pNodes'),`Node online: ${g.nodes_online}/${g.nodes_total}`,g.nodes_online?'ok':'warn');
+  $('pClock').textContent=fmtT(state.now);
+  const sync=$('sync');
+  sync.innerHTML=`<span>Trạng thái</span><span>${c.connected?'đã kết nối':(c.enabled?'chờ kết nối':'tắt')}</span>
+   <span>Server</span><span>${c.host||'-'}</span>
+   <span>Đồng bộ cấu hình gần nhất</span><span>${c.last_sync?fmtT(c.last_sync)+' ('+c.last_sync_keys.join(', ')+')':'chưa có'}</span>
+   <span>RPC nhận từ cloud</span><span>${c.rpc_received}</span>
+   <span>Bản tin đã gửi / đệm</span><span>${c.sent} / ${c.buffered}</span>
+   <span>Lỗi gần nhất</span><span>${c.last_error||'-'}</span>`;
+  for(const k of ['temp_high','temp_crit','hum_high','publish_interval_s']){
+    const el=$('c_'+k); if(document.activeElement!==el)el.value=state.policy[k];
+  }
+  if(document.activeElement!==$('c_ai_enabled'))$('c_ai_enabled').checked=!!state.policy.ai_enabled;
+}
+
+async function renderEvents(){
+  const kind=$('selKind').value;
+  const r=await api('/api/events?limit=60'+(kind?'&kind='+kind:''));
+  $('events').innerHTML=r.events.map(e=>`<tr class="sev-${e.severity}"><td>${fmtT(e.ts)}</td><td>${e.node||'-'}</td><td>${e.kind}</td><td>${e.message}</td></tr>`).join('');
+}
+
+async function renderChart(){
+  if(!selected)return;
+  const r=await api(`/api/history?node=${selected}&minutes=${$('selMin').value}`);
+  const cv=$('chart'),ctx=cv.getContext('2d'); const W=cv.width=cv.clientWidth*devicePixelRatio, H=cv.height=cv.clientHeight*devicePixelRatio;
+  ctx.clearRect(0,0,W,H); const pts=r.points; const P={l:46*devicePixelRatio,r:46*devicePixelRatio,t:12*devicePixelRatio,b:24*devicePixelRatio};
+  ctx.font=`${11*devicePixelRatio}px system-ui`; ctx.fillStyle='#94a3b8';
+  if(pts.length<2){ctx.fillText('Chưa đủ dữ liệu…',P.l,H/2);return;}
+  const t0=pts[0].ts,t1=pts[pts.length-1].ts; const th=state.policy.temp_high;
+  const ts=pts.map(p=>p.temperature),hs=pts.map(p=>p.humidity);
+  let tmin=Math.min(...ts,th)-1,tmax=Math.max(...ts,th)+1; let hmin=Math.min(...hs)-2,hmax=Math.max(...hs)+2;
+  const X=t=>P.l+(t-t0)/(t1-t0||1)*(W-P.l-P.r), YT=v=>H-P.b-(v-tmin)/(tmax-tmin)*(H-P.t-P.b), YH=v=>H-P.b-(v-hmin)/(hmax-hmin)*(H-P.t-P.b);
+  ctx.strokeStyle='#334155';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=P.t+i*(H-P.t-P.b)/4;ctx.beginPath();ctx.moveTo(P.l,y);ctx.lineTo(W-P.r,y);ctx.stroke();
+    ctx.fillStyle='#38bdf8';ctx.fillText((tmax-i*(tmax-tmin)/4).toFixed(1),4,y+4);
+    ctx.fillStyle='#a78bfa';ctx.fillText((hmax-i*(hmax-hmin)/4).toFixed(0),W-P.r+6,y+4);}
+  ctx.fillStyle='#94a3b8';ctx.fillText(fmtT(t0),P.l,H-6);ctx.fillText(fmtT(t1),W-P.r-60*devicePixelRatio,H-6);
+  ctx.setLineDash([6,4]);ctx.strokeStyle='#ef4444';ctx.beginPath();ctx.moveTo(P.l,YT(th));ctx.lineTo(W-P.r,YT(th));ctx.stroke();ctx.setLineDash([]);
+  const line=(vals,Y,col)=>{ctx.strokeStyle=col;ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();pts.forEach((p,i)=>{const x=X(p.ts),y=Y(vals[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();};
+  line(hs,YH,'#a78bfa');line(ts,YT,'#38bdf8');
+  ctx.fillStyle='#ef4444';pts.forEach(p=>{if(p.ai_anomaly){ctx.beginPath();ctx.arc(X(p.ts),YT(p.temperature),4*devicePixelRatio,0,7);ctx.fill();}});
+  ctx.fillStyle='#38bdf8';ctx.fillText('Nhiệt độ °C',P.l+8,P.t+12*devicePixelRatio);ctx.fillStyle='#a78bfa';ctx.fillText('Độ ẩm %RH',P.l+100*devicePixelRatio,P.t+12*devicePixelRatio);
+}
+
+async function refresh(){
+  try{state=await api('/api/state');renderHeader();renderNodes();await Promise.all([renderEvents(),renderChart()]);}
+  catch(e){pill($('pCloud'),'Mất kết nối gateway','bad');}
+}
+$('selNode').onchange=e=>{selected=e.target.value;renderChart();};
+$('selMin').onchange=renderChart; $('selKind').onchange=renderEvents;
+$('btnSave').onclick=async()=>{
+  const body={temp_high:+$('c_temp_high').value,temp_crit:+$('c_temp_crit').value,hum_high:+$('c_hum_high').value,
+    publish_interval_s:+$('c_publish_interval_s').value,ai_enabled:$('c_ai_enabled').checked};
+  try{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    $('saveMsg').textContent='Đã lưu: '+JSON.stringify(r.applied);}catch(e){$('saveMsg').textContent='Lỗi: '+e.message;}
+  refresh();
+};
+async function applyProfile(high,crit,hum,nodeThr){
+  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({temp_high:high,temp_crit:crit,hum_high:hum})});
+  for(const n of state.nodes){ if(n.online) await cmd(n.id,'setThreshold',nodeThr); }
+  $('saveMsg').textContent=`Đã áp dụng: cảnh báo ${high} °C, nghiêm trọng ${crit} °C, máy lạnh bật > ${nodeThr} °C`;
+  refresh();
+}
+$('btnDemo').onclick=()=>{
+  const n=state.nodes.find(x=>x.id===selected), t=n&&n.last&&n.last.temperature;
+  if(t==null){$('saveMsg').textContent='Chưa có dữ liệu để hiệu chuẩn';return;}
+  const base=Math.round(t*2)/2;   // làm tròn 0,5 °C
+  applyProfile(base+2,base+5,100,base+1);
+};
+$('btnCold').onclick=()=>applyProfile(5,8,95,4);
+refresh(); setInterval(refresh,2000);
+</script>
+</body>
+</html>
