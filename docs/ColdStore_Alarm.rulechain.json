@@ -1,0 +1,164 @@
+{
+  "ruleChain": {
+    "additionalInfo": {
+      "description": "Canh bao nhiet do kho lanh: tao alarm khi vuot tempThreshold + 1, xoa alarm khi ve <= tempThreshold"
+    },
+    "name": "ColdStore Alarm",
+    "type": "CORE",
+    "firstRuleNodeId": null,
+    "root": false,
+    "debugMode": false,
+    "configuration": null,
+    "externalId": null
+  },
+  "metadata": {
+    "firstNodeIndex": 0,
+    "nodes": [
+      {
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 150
+        },
+        "type": "org.thingsboard.rule.engine.filter.TbMsgTypeSwitchNode",
+        "name": "Message Type Switch",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 0,
+        "configuration": {
+          "version": 0
+        },
+        "externalId": null
+      },
+      {
+        "additionalInfo": {
+          "layoutX": 520,
+          "layoutY": 150
+        },
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "Lay tempThreshold",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 1,
+        "configuration": {
+          "tellFailureIfAbsent": false,
+          "fetchTo": "DATA",
+          "clientAttributeNames": [],
+          "sharedAttributeNames": [
+            "tempThreshold"
+          ],
+          "serverAttributeNames": [],
+          "latestTsKeyNames": [],
+          "getLatestValueWithTs": false
+        },
+        "externalId": null
+      },
+      {
+        "additionalInfo": {
+          "layoutX": 800,
+          "layoutY": 150
+        },
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Vuot nguong",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "if (msg.temperature === undefined) { return false; }\nvar thr = (msg.tempThreshold !== undefined) ? msg.tempThreshold : 4;\nreturn msg.temperature > thr + 1;",
+          "tbelScript": "if (msg.temperature == null) { return false; }\nvar thr = (msg.tempThreshold != null) ? msg.tempThreshold : 4;\nreturn msg.temperature > thr + 1;"
+        },
+        "externalId": null
+      },
+      {
+        "additionalInfo": {
+          "layoutX": 1080,
+          "layoutY": 80
+        },
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tao alarm HighTemperature",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmDetailsBuildScriptLang": "TBEL",
+          "alarmDetailsBuildJs": "return {temperature: msg.temperature, threshold: msg.tempThreshold};",
+          "alarmDetailsBuildTbel": "return {\"temperature\": msg.temperature, \"threshold\": msg.tempThreshold};",
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "alarmType": "HighTemperature",
+          "severity": "CRITICAL",
+          "propagate": false,
+          "relationTypes": [],
+          "propagateToOwner": false,
+          "propagateToOwnerHierarchy": false,
+          "propagateToTenant": false,
+          "dynamicSeverity": false
+        },
+        "externalId": null
+      },
+      {
+        "additionalInfo": {
+          "layoutX": 1080,
+          "layoutY": 260
+        },
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Ve binh thuong",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "if (msg.temperature === undefined) { return false; }\nvar thr = (msg.tempThreshold !== undefined) ? msg.tempThreshold : 4;\nreturn msg.temperature <= thr;",
+          "tbelScript": "if (msg.temperature == null) { return false; }\nvar thr = (msg.tempThreshold != null) ? msg.tempThreshold : 4;\nreturn msg.temperature <= thr;"
+        },
+        "externalId": null
+      },
+      {
+        "additionalInfo": {
+          "layoutX": 1360,
+          "layoutY": 260
+        },
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Xoa alarm HighTemperature",
+        "debugMode": false,
+        "singletonMode": false,
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmDetailsBuildScriptLang": "TBEL",
+          "alarmDetailsBuildJs": "var details = {};\nreturn details;",
+          "alarmDetailsBuildTbel": "var details = {};\nreturn details;",
+          "alarmType": "HighTemperature"
+        },
+        "externalId": null
+      }
+    ],
+    "connections": [
+      {
+        "fromIndex": 0,
+        "toIndex": 1,
+        "type": "Post telemetry"
+      },
+      {
+        "fromIndex": 1,
+        "toIndex": 2,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 3,
+        "type": "True"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 4,
+        "type": "False"
+      },
+      {
+        "fromIndex": 4,
+        "toIndex": 5,
+        "type": "True"
+      }
+    ],
+    "ruleChainConnections": null
+  }
+}
