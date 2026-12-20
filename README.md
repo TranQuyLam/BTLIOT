@@ -1,5 +1,10 @@
 # Hệ thống giám sát kho lạnh bảo quản thực phẩm (BTL IoT – HCMUT)
 
+Sinh viên: Trần Quý Lâm – MSSV 2411851 – Lớp L02 – GVHD: TS. Lê Trọng Nhân
+
+- Video demo: <https://www.youtube.com/watch?v=OREJxZ5RXsg>
+- Báo cáo: `L02_2411851_BaoCaoIoT.pdf` (nộp trên LMS)
+
 Bài toán: kho mát/kho lạnh bảo quản thực phẩm (rau củ, thịt, cá, sữa) phải giữ nhiệt độ ổn định, thường 0–5 °C; vượt 5 °C kéo
 dài là vùng nguy hiểm cho thực phẩm. Sự cố hay gặp: **mở cửa kho** (nhiệt tăng đột ngột) và **mất lạnh** (dàn lạnh/máy nén hỏng, nhiệt tăng dần).
 
@@ -9,7 +14,7 @@ Node **YoloUNO ESP32-S3** đo nhiệt độ/độ ẩm trong kho (DHT20), điề
 
 > Dự án làm **một mình**, nên chỉ cần 1 board YoloUNO + 1 máy tính. Kho mát thứ 2 và 3 (`sim_02` rau củ, `sim_03` thịt cá) là
 > **trình giả lập** Python (ghi rõ trong báo cáo), dùng để minh hoạ gateway nhiều kho.
-> Kho lạnh thật được thay bằng **mô hình thu nhỏ**: hộp xốp + túi gel lạnh, cảm biến đặt bên trong (xem `docs/DEMO_SCRIPT.md`).
+> Kho lạnh thật được thay bằng **mô hình thu nhỏ**: xô đá chứa đá viên, cảm biến đặt bên trong.
 > Không có hộp lạnh vẫn demo được nhờ nút **🧪 Chế độ demo (nhiệt độ phòng)** trên giao diện gateway.
 
 ## Chức năng ↔ mã mục điểm
@@ -23,11 +28,13 @@ Node **YoloUNO ESP32-S3** đo nhiệt độ/độ ẩm trong kho (DHT20), điề
 | T11 | Dashboard CoreIOT | `docs/COREIOT_SETUP.md` (mục 4) |
 | T12 | RuleChain CoreIOT | `docs/COREIOT_SETUP.md` (mục 5) |
 | T13 | Thông báo (Notification) | `docs/COREIOT_SETUP.md` (mục 5) |
-| T14 | OTA firmware qua CoreIOT | `firmware/src/ota.cpp`, `docs/COREIOT_SETUP.md` (mục 6) |
+| T14 | OTA firmware qua CoreIOT (có mã, **không đăng ký** vì chưa kiểm chứng đầu–cuối) | `firmware/src/ota.cpp`, `docs/COREIOT_SETUP.md` (mục 6) |
 | T15 | Đồng bộ Gateway ↔ CoreIOT (thuộc tính chia sẻ, RPC, đệm khi mất mạng) | `gateway/gw/cloud.py` |
 | N06 | Dashboard riêng phát hiện và ghi lại sự kiện | `gateway/static/index.html`, bảng `events` trong SQLite |
 
-Mỗi mục chỉ được khai "Có" khi đã chạy thật trên phần cứng và có bằng chứng (ảnh, log, video). Xem `docs/CHECKLIST.md`.
+Mỗi mục chỉ được khai "Có" khi đã chạy thật trên phần cứng và có bằng chứng (ảnh, log, video).
+
+Đăng ký trong báo cáo: T07–T13, T15 và N06. **Không đăng ký T14.** Dữ liệu T11–T13 lúc quay demo được gửi tay lên CoreIOT vì board đã phải trả; điều này được nêu rõ trong báo cáo (Mục 3.6, 5.2 và Phụ lục A).
 
 ## Kiến trúc
 
@@ -88,7 +95,9 @@ nhiệt độ đang đo (+2 / +5 °C) và gửi `setThreshold` cho các node; **
 Làm theo `docs/COREIOT_SETUP.md` (tạo thiết bị, thuộc tính, dashboard, RuleChain, thông báo, gói OTA). Token đặt trong
 `gateway/config.yaml` (hoặc biến môi trường `COREIOT_GATEWAY_TOKEN`) và `firmware/include/config.h`.
 
-## OTA
+## OTA (không đăng ký T14)
+
+Phần này có mã nguồn nhưng chưa được kiểm chứng đầu–cuối trên CoreIOT nên không dùng để tính điểm.
 
 Hai môi trường build: `yolo_uno` (v1.0.0) và `yolo_uno_v101` (v1.0.1, đèn nháy khác khi khởi động để nhìn thấy bản mới).
 `pio run -e yolo_uno_v101` tạo `.pio/build/yolo_uno_v101/firmware.bin`; tải lên CoreIOT với Title `COLD_NODE`, Version `1.0.1`.
